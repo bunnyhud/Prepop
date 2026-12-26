@@ -73,6 +73,10 @@ class MusicPlaybackService : MediaSessionService() {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 AudioEqualizer.attach(player.audioSessionId)
             }
+
+            override fun onAudioSessionIdChanged(audioSessionId: Int) {
+                AudioEqualizer.attach(audioSessionId)
+            }
         })
         mediaSession = MediaSession.Builder(this, player).build()
     }
