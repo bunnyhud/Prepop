@@ -49,6 +49,7 @@ import androidx.media3.session.SessionToken
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 
 private val Night = Color(0xFF09070F)
 private val Panel = Color(0xFF171220)
@@ -137,6 +138,10 @@ private fun NexoraMusicApp() {
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var lyricLines by remember { mutableStateOf(emptyList<LyricLine>()) }
     var lyricFileName by remember { mutableStateOf<String?>(null) }
+    var audiusQuery by remember { mutableStateOf("") }
+    var audiusResults by remember { mutableStateOf(emptyList<AudiusTrack>()) }
+    var audiusLoading by remember { mutableStateOf(false) }
+    val coroutineScope = rememberCoroutineScope()
 
     val lyricsPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -267,7 +272,7 @@ private fun NexoraMusicApp() {
     MaterialTheme(colorScheme = darkColorScheme(background = Night, surface = Panel, primary = accentColor)) {
         Scaffold(containerColor = Night, bottomBar = {
             NavigationBar(containerColor = Panel) {
-                listOf("Главная" to Icons.Default.Home, "Поиск" to Icons.Default.Search, "Библиотека" to Icons.Default.LibraryMusic, "Тексты" to Icons.Default.MusicNote, "Настройки" to Icons.Default.Settings).forEach { (label, icon) ->
+                listOf("Главная" to Icons.Default.Home, "Поиск" to Icons.Default.Search, "Библиотека" to Icons.Default.LibraryMusic, "Тексты" to Icons.Default.MusicNote, "Источники" to Icons.Default.Public, "Настройки" to Icons.Default.Settings).forEach { (label, icon) ->
                     NavigationBarItem(selected = tab == label, onClick = { tab = label }, icon = { Icon(icon, null) }, label = { Text(label) })
                 }
             }
@@ -288,6 +293,7 @@ private fun NexoraMusicApp() {
                     "Поиск" -> "Найди свой звук"
                     "Библиотека" -> "Твоя коллекция"
                     "Тексты" -> "Пой вместе"
+                    "Источники" -> "Музыка онлайн"
                     "Настройки" -> "Настрой звучание"
                     else -> "Погрузись в музыку"
                 }, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
@@ -419,6 +425,45 @@ private fun NexoraMusicApp() {
                             }) { Text("Очистить историю", color = Muted) }
                         }
                     }
+                } else if (tab == "Источники") {
+                    Text("AUDIUS · ОТКРЫТЫЙ МУЗЫКАЛЬНЫЙ КАТАЛОГ", color = accentColor, fontSize = 10.sp)
+                    OutlinedTextField(value = audiusQuery, onValueChange = { audiusQuery = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Песня или исполнитель…") })
+                    Button(onClick = {
+                        val query = audiusQuery.trim()
+                        if (query.isNotEmpty()) coroutineScope.launch {
+                            audiusLoading = true
+                            runCatching { searchAudiusTracks(query) }
+                                .onSuccess { audiusResults = it }
+                                .onFailure { errorMessage = "Каталог временно недоступен. Проверь интернет." }
+                            audiusLoading = false
+                        }
+                    }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = accentColor)) {
+                        Text(if (audiusLoading) "Ищем…" else "Найти музыку")
+                    }
+                    if (audiusLoading) CircularProgressIndicator(color = accentColor)
+                    LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(vertical = 8.dp)) {
+                        itemsIndexed(audiusResults) { _, track ->
+                            Row(Modifier.fillMaxWidth().clickable {
+                                val activePlayer = player
+                                if (activePlayer != null) {
+                                    val uri = Uri.parse(track.streamUrl)
+                                    val item = MediaItem.Builder().setUri(uri).setMediaMetadata(MediaMetadata.Builder().setTitle(track.title).setArtist(track.artist).build()).build()
+                                    currentTrack = AudioTrack(track.title, uri)
+                                    activePlayer.setMediaItem(item)
+                                    activePlayer.prepare()
+                                    activePlayer.play()
+                                } else errorMessage = "Плеер ещё подключается."
+                            }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.MusicNote, null, tint = accentColor, modifier = Modifier.size(36.dp))
+                                Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                                    Text(track.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(track.artist + " · Audius", color = Muted, fontSize = 11.sp)
+                                }
+                                Icon(Icons.Default.PlayCircleFilled, null, tint = accentColor)
+                            }
+                        }
+                    }
+                    if (audiusResults.isEmpty() && !audiusLoading) Text("Введи название композиции или исполнителя.", color = Muted, fontSize = 12.sp)
                 } else if (tab == "Тексты") {
 
                     LyricsPanel(lyricLines, position, lyricFileName) { lyricsPicker.launch(arrayOf("text/*", "application/octet-stream")) }
