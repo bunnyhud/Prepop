@@ -51,7 +51,13 @@ private data class AudioTrack(val title: String, val uri: Uri)
 private fun NexoraMusicApp() {
     val context = androidx.compose.ui.platform.LocalContext.current
     val player = remember { ExoPlayer.Builder(context).build() }
-    var tracks by remember { mutableStateOf(emptyList<AudioTrack>()) }
+    val preferences = remember { context.getSharedPreferences("nexora_music", android.content.Context.MODE_PRIVATE) }
+    var tracks by remember {
+        mutableStateOf(preferences.getString("tracks", null).orEmpty().split("\\n").filter { it.contains("|") }.mapNotNull { row ->
+            val parts = row.split("|", limit = 2)
+            runCatching { AudioTrack(parts[0], Uri.parse(parts[1])) }.getOrNull()
+        })
+    }
     var currentTrack by remember { mutableStateOf<AudioTrack?>(null) }
     var isPlaying by remember { mutableStateOf(false) }
     var duration by remember { mutableLongStateOf(0L) }
@@ -72,6 +78,11 @@ private fun NexoraMusicApp() {
                 if (lyricLines.isEmpty()) errorMessage = "В LRC-файле не найдены строки с временными метками."
             }.onFailure { errorMessage = "Не удалось открыть файл текстов песни." }
         }
+    }
+
+    LaunchedEffect(tracks) {
+        val saved = tracks.joinToString("\\n") { ${it.title} + "|" + ${it.uri} }
+        preferences.edit().putString("tracks", saved).apply()
     }
 
     val audioPicker = rememberLauncherForActivityResult(
