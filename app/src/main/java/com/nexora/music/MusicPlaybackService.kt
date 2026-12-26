@@ -11,6 +11,7 @@ import androidx.media3.session.MediaSessionService
 
 object AudioEqualizer {
     private var equalizer: Equalizer? = null
+    private var selectedPreset: String = "Ровный"
 
     @Synchronized
     fun attach(audioSessionId: Int) {
@@ -18,11 +19,13 @@ object AudioEqualizer {
         runCatching {
             equalizer?.release()
             equalizer = Equalizer(0, audioSessionId).apply { enabled = true }
+            applyPreset(selectedPreset)
         }
     }
 
     @Synchronized
     fun applyPreset(preset: String): Boolean {
+        selectedPreset = preset
         val effect = equalizer ?: return false
         return runCatching {
             val patterns = when (preset) {
