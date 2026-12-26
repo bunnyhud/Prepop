@@ -29,6 +29,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -96,6 +97,7 @@ private fun NexoraMusicApp() {
     var showCreatePlaylist by remember { mutableStateOf(false) }
     var selectedPlaylist by remember { mutableStateOf<String?>(null) }
     var isPlaying by remember { mutableStateOf(false) }
+    val playButtonScale by animateFloatAsState(targetValue = if (isPlaying) 1.08f else 1f, label = "play-button-scale")
     var duration by remember { mutableLongStateOf(0L) }
     var position by remember { mutableLongStateOf(0L) }
     var tab by remember { mutableStateOf("Главная") }
@@ -522,7 +524,7 @@ private fun NexoraMusicApp() {
                             else if (currentTrack != null) player?.play()
                             else audioPicker.launch(arrayOf("audio/*"))
                         }) {
-                            Icon(if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, null, tint = Color.White)
+                            Icon(if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, null, tint = Color.White, modifier = Modifier.scale(playButtonScale))
                         }
                     }
                     Slider(
