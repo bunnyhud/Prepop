@@ -88,6 +88,7 @@ private fun NexoraMusicApp() {
     var playlistDialogTrack by remember { mutableStateOf<AudioTrack?>(null) }
     var playlistName by remember { mutableStateOf("") }
     var showCreatePlaylist by remember { mutableStateOf(false) }
+    var selectedPlaylist by remember { mutableStateOf<String?>(null) }
     var isPlaying by remember { mutableStateOf(false) }
     var duration by remember { mutableLongStateOf(0L) }
     var position by remember { mutableLongStateOf(0L) }
@@ -168,7 +169,7 @@ private fun NexoraMusicApp() {
 
     val visibleTracks = when (tab) {
         "Поиск" -> tracks.filter { it.title.contains(searchQuery, ignoreCase = true) }
-        "Библиотека" -> if (favorites.isNotEmpty()) tracks.filter { favorites.contains(it.uri.toString()) } else tracks
+        "Библиотека" -> selectedPlaylist?.let { name -> playlists[name].orEmpty().mapNotNull { uri -> tracks.firstOrNull { it.uri.toString() == uri } } } ?: tracks
         else -> tracks
     }
 
@@ -178,7 +179,7 @@ private fun NexoraMusicApp() {
             errorMessage = "Подключаем аудиосервис. Попробуй ещё раз через секунду."
             return
         }
-        val queue = tracks.ifEmpty { listOf(track) }
+        val queue = (if (tab == "Библиотека" && selectedPlaylist != null) visibleTracks else tracks).ifEmpty { listOf(track) }
         val mediaItems = queue.map { queuedTrack ->
             MediaItem.Builder()
                 .setUri(queuedTrack.uri)
@@ -240,6 +241,26 @@ private fun NexoraMusicApp() {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(if (tab == "Поиск") "Треки в библиотеке" else "Моя музыка", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                         TextButton(onClick = { audioPicker.launch(arrayOf("audio/*")) }) { Text("Добавить", color = Violet) }
+                    }
+                    if (tab == "Библиотека") {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("ПЛЕЙЛИСТЫ", color = Violet, fontSize = 10.sp, letterSpacing = 1.5.sp, modifier = Modifier.weight(1f))
+                            if (selectedPlaylist != null) TextButton(onClick = { selectedPlaylist = null }) { Text("Все треки", color = Muted) }
+                        }
+                        playlists.keys.forEach { name ->
+                            Row(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                                    .background(if (selectedPlaylist == name) Color(0xFF2A1B3B) else Panel)
+                                    .clickable { selectedPlaylist = if (selectedPlaylist == name) null else name }
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(Icons.Default.QueueMusic, null, tint = Violet)
+                                Text(name, color = Color.White, modifier = Modifier.weight(1f).padding(start = 10.dp))
+                                Text("${playlists[name]?.size ?: 0}", color = Muted, fontSize = 11.sp)
+                            }
+                            Spacer(Modifier.height(5.dp))
+                        }
                     }
                     if (tab == "Поиск") {
                         OutlinedTextField(value = searchQuery, onValueChange = { searchQuery = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Название трека…", color = Muted) }, leadingIcon = { Icon(Icons.Default.Search, null, tint = Violet) }, colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Violet, unfocusedBorderColor = Panel, focusedTextColor = Color.White, unfocusedTextColor = Color.White))
