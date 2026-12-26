@@ -78,6 +78,14 @@ private fun NexoraMusicApp() {
         }
     }
     val preferences = remember { context.getSharedPreferences("nexora_music", android.content.Context.MODE_PRIVATE) }
+    val accentPalette = listOf(
+        "Фиолетовый" to Color(0xFF9B5CFF),
+        "Лайм" to Color(0xFFC6FF3D),
+        "Голубой" to Color(0xFF42C8FF),
+        "Розовый" to Color(0xFFFF62B5)
+    )
+    var accentName by remember { mutableStateOf(preferences.getString("accent_name", "Фиолетовый") ?: "Фиолетовый") }
+    val accentColor = accentPalette.firstOrNull { it.first == accentName }?.second ?: Color(0xFF9B5CFF)
     var tracks by remember {
         mutableStateOf(preferences.getString("tracks", null).orEmpty().split("\n").filter { it.contains("|") }.mapNotNull { row ->
             val parts = row.split("|", limit = 2)
@@ -236,7 +244,7 @@ private fun NexoraMusicApp() {
         activePlayer.play()
     }
 
-    MaterialTheme(colorScheme = darkColorScheme(background = Night, surface = Panel, primary = Violet)) {
+    MaterialTheme(colorScheme = darkColorScheme(background = Night, surface = Panel, primary = accentColor)) {
         Scaffold(containerColor = Night, bottomBar = {
             NavigationBar(containerColor = Panel) {
                 listOf("Главная" to Icons.Default.Home, "Поиск" to Icons.Default.Search, "Библиотека" to Icons.Default.LibraryMusic, "Тексты" to Icons.Default.MusicNote, "Настройки" to Icons.Default.Settings).forEach { (label, icon) ->
@@ -248,7 +256,7 @@ private fun NexoraMusicApp() {
                 Row(Modifier.fillMaxWidth().padding(top = 22.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("NEXORA", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
-                        Text("MUSIC", color = Violet, fontSize = 12.sp, letterSpacing = 5.sp)
+                        Text("MUSIC", color = accentColor, fontSize = 12.sp, letterSpacing = 5.sp)
                     }
                     IconButton(onClick = { audioPicker.launch(arrayOf("audio/*")) }) {
                         Icon(Icons.Default.Add, "Добавить музыку", tint = Color.White)
@@ -267,20 +275,20 @@ private fun NexoraMusicApp() {
                 if (tab == "Настройки") {
                     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
                         item {
-                            Text("ТАЙМЕР СНА", color = Violet, fontSize = 11.sp, letterSpacing = 2.sp)
+                            Text("ТАЙМЕР СНА", color = accentColor, fontSize = 11.sp, letterSpacing = 2.sp)
                             Text("Остановить музыку через выбранное время", color = Muted, fontSize = 12.sp)
                             Spacer(Modifier.height(12.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 listOf(15, 30, 45, 60).forEach { minutes ->
-                                    FilterChip(selected = sleepTimerMinutes == minutes, onClick = { sleepTimerMinutes = minutes }, label = { Text("$minutes мин") }, colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Violet, selectedLabelColor = Color.White))
+                                    FilterChip(selected = sleepTimerMinutes == minutes, onClick = { sleepTimerMinutes = minutes }, label = { Text("$minutes мин") }, colors = FilterChipDefaults.filterChipColors(selectedContainerColor = accentColor, selectedLabelColor = Color.White))
                                 }
                             }
                             if (sleepTimerMinutes > 0) {
                                 Text("Таймер активен: $sleepTimerMinutes мин", color = Color.White, modifier = Modifier.padding(top = 8.dp))
-                                TextButton(onClick = { sleepTimerMinutes = 0 }) { Text("Отменить таймер", color = Violet) }
+                                TextButton(onClick = { sleepTimerMinutes = 0 }) { Text("Отменить таймер", color = accentColor) }
                             }
                             Spacer(Modifier.height(26.dp))
-                            Text("УПРАВЛЕНИЕ ВОСПРОИЗВЕДЕНИЕМ", color = Violet, fontSize = 11.sp, letterSpacing = 1.5.sp)
+                            Text("УПРАВЛЕНИЕ ВОСПРОИЗВЕДЕНИЕМ", color = accentColor, fontSize = 11.sp, letterSpacing = 1.5.sp)
                             Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
                                     Text("Перемешивание", color = Color.White)
@@ -296,7 +304,7 @@ private fun NexoraMusicApp() {
                                 Switch(checked = repeatOneEnabled, onCheckedChange = { repeatOneEnabled = it; player?.repeatMode = if (it) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF })
                             }
                             Spacer(Modifier.height(26.dp))
-                            Text("ЭКВАЛАЙЗЕР", color = Violet, fontSize = 11.sp, letterSpacing = 1.5.sp)
+                            Text("ЭКВАЛАЙЗЕР", color = accentColor, fontSize = 11.sp, letterSpacing = 1.5.sp)
                             Text("Системная обработка звука во время воспроизведения", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp, bottom = 10.dp))
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 listOf("Ровный", "Бас", "Поп").forEach { preset ->
@@ -309,7 +317,7 @@ private fun NexoraMusicApp() {
                                             errorMessage = null
                                         },
                                         label = { Text(preset) },
-                                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Violet, selectedLabelColor = Color.White)
+                                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = accentColor, selectedLabelColor = Color.White)
                                     )
                                 }
                             }
@@ -324,12 +332,34 @@ private fun NexoraMusicApp() {
                                             errorMessage = null
                                         },
                                         label = { Text(preset) },
-                                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Violet, selectedLabelColor = Color.White)
+                                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = accentColor, selectedLabelColor = Color.White)
                                     )
                                 }
                             }
                             Spacer(Modifier.height(26.dp))
-                            Text("НЕДАВНО СЛУШАЛИ", color = Violet, fontSize = 11.sp, letterSpacing = 1.5.sp)
+                            Text("ЦВЕТ АКЦЕНТА", color = accentColor, fontSize = 11.sp, letterSpacing = 1.5.sp)
+                            Text("Выбери оттенок интерфейса", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp, bottom = 10.dp))
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                accentPalette.chunked(2).forEach { row ->
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        row.forEach { (name, color) ->
+                                            FilterChip(
+                                                modifier = Modifier.weight(1f),
+                                                selected = accentName == name,
+                                                onClick = {
+                                                    accentName = name
+                                                    preferences.edit().putString("accent_name", name).apply()
+                                                },
+                                                label = { Text(name) },
+                                                leadingIcon = { Icon(Icons.Default.Circle, null, tint = color) },
+                                                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = accentColor.copy(alpha = 0.25f), selectedLabelColor = Color.White)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(26.dp))
+                            Text("НЕДАВНО СЛУШАЛИ", color = accentColor, fontSize = 11.sp, letterSpacing = 1.5.sp)
                             if (listeningHistory.isEmpty()) {
                                 Text("История появится после воспроизведения музыки.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 10.dp))
                             } else {
@@ -341,7 +371,7 @@ private fun NexoraMusicApp() {
                                     }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Icon(Icons.Default.History, null, tint = Muted)
                                         Text(title, color = Color.White, modifier = Modifier.weight(1f).padding(start = 10.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Icon(Icons.Default.PlayArrow, null, tint = Violet)
+                                        Icon(Icons.Default.PlayArrow, null, tint = accentColor)
                                     }
                                 }
                             }
@@ -366,11 +396,11 @@ private fun NexoraMusicApp() {
                     Spacer(Modifier.height(20.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(if (tab == "Поиск") "Треки в библиотеке" else "Моя музыка", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { audioPicker.launch(arrayOf("audio/*")) }) { Text("Добавить", color = Violet) }
+                        TextButton(onClick = { audioPicker.launch(arrayOf("audio/*")) }) { Text("Добавить", color = accentColor) }
                     }
                     if (tab == "Библиотека") {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text("ПЛЕЙЛИСТЫ", color = Violet, fontSize = 10.sp, letterSpacing = 1.5.sp, modifier = Modifier.weight(1f))
+                            Text("ПЛЕЙЛИСТЫ", color = accentColor, fontSize = 10.sp, letterSpacing = 1.5.sp, modifier = Modifier.weight(1f))
                             if (selectedPlaylist != null) TextButton(onClick = { selectedPlaylist = null }) { Text("Все треки", color = Muted) }
                         }
                         playlists.keys.forEach { name ->
@@ -381,7 +411,7 @@ private fun NexoraMusicApp() {
                                     .padding(horizontal = 12.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(Icons.Default.QueueMusic, null, tint = Violet)
+                                Icon(Icons.Default.QueueMusic, null, tint = accentColor)
                                 Text(name, color = Color.White, modifier = Modifier.weight(1f).padding(start = 10.dp))
                                 Text("${playlists[name]?.size ?: 0}", color = Muted, fontSize = 11.sp)
                             }
@@ -389,10 +419,10 @@ private fun NexoraMusicApp() {
                         }
                     }
                     if (tab == "Поиск") {
-                        OutlinedTextField(value = searchQuery, onValueChange = { searchQuery = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Название трека…", color = Muted) }, leadingIcon = { Icon(Icons.Default.Search, null, tint = Violet) }, colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Violet, unfocusedBorderColor = Panel, focusedTextColor = Color.White, unfocusedTextColor = Color.White))
+                        OutlinedTextField(value = searchQuery, onValueChange = { searchQuery = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Название трека…", color = Muted) }, leadingIcon = { Icon(Icons.Default.Search, null, tint = accentColor) }, colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = accentColor, unfocusedBorderColor = Panel, focusedTextColor = Color.White, unfocusedTextColor = Color.White))
                     }
                     if (tab == "Библиотека" && favorites.isNotEmpty()) {
-                        Text("ИЗБРАННОЕ · " + favorites.size, color = Violet, fontSize = 10.sp, letterSpacing = 1.5.sp)
+                        Text("ИЗБРАННОЕ · " + favorites.size, color = accentColor, fontSize = 10.sp, letterSpacing = 1.5.sp)
                     }
                     if (visibleTracks.isEmpty()) {
                         Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -401,7 +431,7 @@ private fun NexoraMusicApp() {
                             Text(if (tab == "Поиск" && searchQuery.isNotBlank()) "Ничего не найдено" else "Здесь пока пусто", color = Color.White, fontWeight = FontWeight.SemiBold)
                             Text("Добавь аудиофайлы с телефона", color = Muted, fontSize = 12.sp)
                             Spacer(Modifier.height(8.dp))
-                            Button(onClick = { audioPicker.launch(arrayOf("audio/*")) }, colors = ButtonDefaults.buttonColors(containerColor = Violet)) {
+                            Button(onClick = { audioPicker.launch(arrayOf("audio/*")) }, colors = ButtonDefaults.buttonColors(containerColor = accentColor)) {
                                 Icon(Icons.Default.FolderOpen, null)
                                 Spacer(Modifier.width(8.dp))
                                 Text("Выбрать музыку")
@@ -426,12 +456,12 @@ private fun NexoraMusicApp() {
                                         }
                                         preferences.edit().putStringSet("favorites", favorites).apply()
                                     }) {
-                                        Icon(if (favorites.contains(track.uri.toString())) Icons.Default.Favorite else Icons.Default.FavoriteBorder, "В избранное", tint = if (favorites.contains(track.uri.toString())) Violet else Muted)
+                                        Icon(if (favorites.contains(track.uri.toString())) Icons.Default.Favorite else Icons.Default.FavoriteBorder, "В избранное", tint = if (favorites.contains(track.uri.toString())) accentColor else Muted)
                                     }
                                     IconButton(onClick = { playlistDialogTrack = track }) {
                                         Icon(Icons.Default.PlaylistAdd, "Добавить в плейлист", tint = Muted)
                                     }
-                                    IconButton(onClick = { playTrack(track) }) { Icon(Icons.Default.PlayArrow, "Воспроизвести", tint = Violet) }
+                                    IconButton(onClick = { playTrack(track) }) { Icon(Icons.Default.PlayArrow, "Воспроизвести", tint = accentColor) }
                                 }
                             }
                         }
@@ -481,7 +511,7 @@ private fun NexoraMusicApp() {
                 if (showNowPlaying) {
                     AlertDialog(
                         onDismissRequest = { showNowPlaying = false },
-                        title = { Text("СЕЙЧАС ИГРАЕТ", color = Violet, letterSpacing = 2.sp) },
+                        title = { Text("СЕЙЧАС ИГРАЕТ", color = accentColor, letterSpacing = 2.sp) },
                         text = {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 TrackArtwork(
@@ -493,7 +523,7 @@ private fun NexoraMusicApp() {
                                 Text(currentTrack?.title ?: "Ничего не играет", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 Text("NEXORA MUSIC · ЛОКАЛЬНЫЙ ФАЙЛ", color = Muted, fontSize = 10.sp)
                                 Spacer(Modifier.height(12.dp))
-                                Slider(value = if (duration > 0) position.toFloat().coerceIn(0f, duration.toFloat()) else 0f, onValueChange = { player?.seekTo(it.toLong()) }, valueRange = 0f..duration.coerceAtLeast(1L).toFloat(), colors = SliderDefaults.colors(thumbColor = Violet, activeTrackColor = Violet))
+                                Slider(value = if (duration > 0) position.toFloat().coerceIn(0f, duration.toFloat()) else 0f, onValueChange = { player?.seekTo(it.toLong()) }, valueRange = 0f..duration.coerceAtLeast(1L).toFloat(), colors = SliderDefaults.colors(thumbColor = accentColor, activeTrackColor = accentColor))
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text(formatTime(position), color = Muted, fontSize = 11.sp)
                                     Text(formatTime(duration), color = Muted, fontSize = 11.sp)
@@ -501,13 +531,13 @@ private fun NexoraMusicApp() {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                                     IconButton(onClick = { player?.seekToPreviousMediaItem() }) { Icon(Icons.Default.SkipPrevious, "Предыдущий", tint = Color.White, modifier = Modifier.size(34.dp)) }
                                     IconButton(onClick = { if (player?.isPlaying == true) player?.pause() else player?.play() }) {
-                                        Icon(if (isPlaying) Icons.Default.PauseCircleFilled else Icons.Default.PlayCircleFilled, "Воспроизвести", tint = Violet, modifier = Modifier.size(58.dp))
+                                        Icon(if (isPlaying) Icons.Default.PauseCircleFilled else Icons.Default.PlayCircleFilled, "Воспроизвести", tint = accentColor, modifier = Modifier.size(58.dp))
                                     }
                                     IconButton(onClick = { player?.seekToNextMediaItem() }) { Icon(Icons.Default.SkipNext, "Следующий", tint = Color.White, modifier = Modifier.size(34.dp)) }
                                 }
                             }
                         },
-                        confirmButton = { TextButton(onClick = { showNowPlaying = false }) { Text("Готово", color = Violet) } }
+                        confirmButton = { TextButton(onClick = { showNowPlaying = false }) { Text("Готово", color = accentColor) } }
                     )
                 }
                 errorMessage?.let { Text(it, color = Color(0xFFFF8A8A), fontSize = 12.sp) }
@@ -531,7 +561,7 @@ private fun NexoraMusicApp() {
                         value = if (duration > 0) position.toFloat().coerceIn(0f, duration.toFloat()) else 0f,
                         onValueChange = { player?.seekTo(it.toLong()) },
                         valueRange = 0f..(duration.coerceAtLeast(1L).toFloat()),
-                        colors = SliderDefaults.colors(thumbColor = Violet, activeTrackColor = Violet, inactiveTrackColor = Color(0xFF39313F))
+                        colors = SliderDefaults.colors(thumbColor = accentColor, activeTrackColor = accentColor, inactiveTrackColor = Color(0xFF39313F))
                     )
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(formatTime(position), color = Muted, fontSize = 10.sp)
