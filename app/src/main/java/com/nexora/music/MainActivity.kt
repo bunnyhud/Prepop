@@ -104,7 +104,7 @@ private fun NexoraMusicApp() {
     var sleepTimerMinutes by remember { mutableIntStateOf(0) }
     var shuffleEnabled by remember { mutableStateOf(false) }
     var repeatOneEnabled by remember { mutableStateOf(false) }
-    var equalizerPreset by remember { mutableStateOf("Ровный") }
+    var equalizerPreset by remember { mutableStateOf(preferences.getString("equalizer_preset", "Ровный") ?: "Ровный") }
     var listeningHistory by remember { mutableStateOf(preferences.getString("history", "").orEmpty().split("\n").filter { it.isNotBlank() }) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var lyricLines by remember { mutableStateOf(emptyList<LyricLine>()) }
@@ -149,8 +149,16 @@ private fun NexoraMusicApp() {
     DisposableEffect(player) {
         val activePlayer = player
         if (activePlayer != null) {
+            isPlaying = activePlayer.isPlaying
+            shuffleEnabled = activePlayer.shuffleModeEnabled
+            repeatOneEnabled = activePlayer.repeatMode == Player.REPEAT_MODE_ONE
+            currentTrack = activePlayer.currentMediaItem?.mediaMetadata?.title?.toString()?.let { title ->
+                tracks.firstOrNull { it.title == title }
+            }
             val listener = object : Player.Listener {
                 override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
+                override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) { shuffleEnabled = shuffleModeEnabled }
+                override fun onRepeatModeChanged(repeatMode: Int) { repeatOneEnabled = repeatMode == Player.REPEAT_MODE_ONE }
                 override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                     val title = mediaItem?.mediaMetadata?.title?.toString()
                     currentTrack = tracks.firstOrNull { it.title == title }
@@ -171,6 +179,10 @@ private fun NexoraMusicApp() {
         } else {
             onDispose { }
         }
+    }
+
+    LaunchedEffect(equalizerPreset) {
+        AudioEqualizer.applyPreset(equalizerPreset)
     }
 
     LaunchedEffect(sleepTimerMinutes, player) {
@@ -290,8 +302,9 @@ private fun NexoraMusicApp() {
                                         selected = equalizerPreset == preset,
                                         onClick = {
                                             equalizerPreset = preset
-                                            if (!AudioEqualizer.applyPreset(preset)) errorMessage = "Эквалайзер подключится после начала воспроизведения."
-                                            else errorMessage = null
+                                            preferences.edit().putString("equalizer_preset", preset).apply()
+                                            AudioEqualizer.applyPreset(preset)
+                                            errorMessage = null
                                         },
                                         label = { Text(preset) },
                                         colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Violet, selectedLabelColor = Color.White)
@@ -304,8 +317,9 @@ private fun NexoraMusicApp() {
                                         selected = equalizerPreset == preset,
                                         onClick = {
                                             equalizerPreset = preset
-                                            if (!AudioEqualizer.applyPreset(preset)) errorMessage = "Эквалайзер подключится после начала воспроизведения."
-                                            else errorMessage = null
+                                            preferences.edit().putString("equalizer_preset", preset).apply()
+                                            AudioEqualizer.applyPreset(preset)
+                                            errorMessage = null
                                         },
                                         label = { Text(preset) },
                                         colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Violet, selectedLabelColor = Color.White)
