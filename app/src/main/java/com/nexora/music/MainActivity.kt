@@ -83,7 +83,7 @@ private fun NexoraMusicApp() {
     }
     var playlists by remember {
         mutableStateOf(preferences.getString("playlists", "").orEmpty().split("\n").filter { it.contains("|") }
-            .groupBy({ it.substringBefore("|") }, { it.substringAfter("|") }))
+            .associate { row -> row.substringBefore("|") to row.substringAfter("|").split(",").filter { it.isNotBlank() } })
     }
     var playlistDialogTrack by remember { mutableStateOf<AudioTrack?>(null) }
     var playlistName by remember { mutableStateOf("") }
@@ -137,6 +137,10 @@ private fun NexoraMusicApp() {
         if (activePlayer != null) {
             val listener = object : Player.Listener {
                 override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
+                override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                    val title = mediaItem?.mediaMetadata?.title?.toString()
+                    currentTrack = tracks.firstOrNull { it.title == title }
+                }
                 override fun onPlaybackStateChanged(state: Int) {
                     if (state == Player.STATE_READY) duration = activePlayer.duration.coerceAtLeast(0L)
                 }
@@ -284,7 +288,7 @@ private fun NexoraMusicApp() {
                                 val name = playlistName.trim()
                                 if (name.isNotEmpty() && !playlists.containsKey(name)) {
                                     playlists = playlists + (name to emptyList())
-                                    preferences.edit().putString("playlists", playlists.flatMap { entry -> entry.value.map { entry.key + "|" + it } }.joinToString("\n")).apply()
+                                    preferences.edit().putString("playlists", playlists.entries.joinToString("\n") { entry -> entry.key + "|" + entry.value.joinToString(",") }).apply()
                                 }
                                 playlistName = ""
                                 showCreatePlaylist = false
@@ -305,7 +309,7 @@ private fun NexoraMusicApp() {
                                         val updated = playlists.toMutableMap()
                                         updated[name] = (updated[name].orEmpty() + selectedTrack.uri.toString()).distinct()
                                         playlists = updated
-                                        preferences.edit().putString("playlists", playlists.flatMap { entry -> entry.value.map { entry.key + "|" + it } }.joinToString("\n")).apply()
+                                        preferences.edit().putString("playlists", playlists.entries.joinToString("\n") { entry -> entry.key + "|" + entry.value.joinToString(",") }).apply()
                                         playlistDialogTrack = null
                                     }) { Text(name) }
                                 }
