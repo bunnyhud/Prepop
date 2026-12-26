@@ -153,7 +153,7 @@ private fun NexoraMusicApp() {
                 }, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(18.dp))
                 if (tab == "Тексты") {
-                    LyricsPanel()
+                    LyricsPanel(lyricLines, position, lyricFileName) { lyricsPicker.launch(arrayOf("text/*", "application/octet-stream")) }
                 } else {
                     Box(
                         Modifier.fillMaxWidth().height(155.dp).clip(RoundedCornerShape(26.dp))
