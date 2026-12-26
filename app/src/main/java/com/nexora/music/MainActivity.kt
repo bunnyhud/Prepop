@@ -33,6 +33,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
@@ -156,7 +157,17 @@ private fun NexoraMusicApp() {
         }
         currentTrack = track
         errorMessage = null
-        activePlayer.setMediaItem(MediaItem.fromUri(track.uri))
+        activePlayer.setMediaItem(
+            MediaItem.Builder()
+                .setUri(track.uri)
+                .setMediaMetadata(
+                    MediaMetadata.Builder()
+                        .setTitle(track.title)
+                        .setArtist("NEXORA MUSIC")
+                        .build()
+                )
+                .build()
+        )
         activePlayer.prepare()
         activePlayer.play()
     }
