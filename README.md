@@ -11,6 +11,8 @@ A black-and-violet Android music player built with Kotlin, Jetpack Compose and A
 - Android media notification and lock-screen integration through MediaSession.
 - Favorites and persistent playlists.
 - Track search and full now-playing dialog.
+- Embedded album artwork extraction from local audio files, shown in the library and player.
+- Custom neon music-note / orbit launcher icon.
 - LRC lyric import, timestamp parsing, active-line highlighting and automatic scrolling.
 - Listening history (up to 30 recent tracks).
 - Sleep timer (15 / 30 / 45 / 60 minutes).
@@ -27,7 +29,7 @@ GitHub Actions builds a debug APK on pushes and pull requests. The APK is publis
 - Device testing is still required, especially for background playback, audio effects and Android-version-specific notification behavior.
 - Lyrics are imported from user-provided .lrc files; automatic online lyric lookup is not implemented.
 - Online music services require official APIs and appropriate authorization. The app does not bypass DRM or access restricted streams.
-- Album artwork extraction, editable multi-band equalizer sliders, theme customization and release signing remain future work.
+- Editable multi-band equalizer sliders, theme customization and release signing remain future work.
 
 ## Status
 
