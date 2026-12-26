@@ -96,6 +96,8 @@ private fun NexoraMusicApp() {
     var searchQuery by remember { mutableStateOf("") }
     var showNowPlaying by remember { mutableStateOf(false) }
     var sleepTimerMinutes by remember { mutableIntStateOf(0) }
+    var shuffleEnabled by remember { mutableStateOf(false) }
+    var repeatOneEnabled by remember { mutableStateOf(false) }
     var listeningHistory by remember { mutableStateOf(preferences.getString("history", "").orEmpty().split("\n").filter { it.isNotBlank() }) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var lyricLines by remember { mutableStateOf(emptyList<LyricLine>()) }
@@ -263,14 +265,14 @@ private fun NexoraMusicApp() {
                                     Text("Перемешивание", color = Color.White)
                                     Text("Случайный порядок треков", color = Muted, fontSize = 11.sp)
                                 }
-                                Switch(checked = player?.shuffleModeEnabled == true, onCheckedChange = { player?.shuffleModeEnabled = it })
+                                Switch(checked = shuffleEnabled, onCheckedChange = { shuffleEnabled = it; player?.shuffleModeEnabled = it })
                             }
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
                                     Text("Повтор одного трека", color = Color.White)
                                     Text("Автоматически повторять композицию", color = Muted, fontSize = 11.sp)
                                 }
-                                Switch(checked = player?.repeatMode == Player.REPEAT_MODE_ONE, onCheckedChange = { player?.repeatMode = if (it) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF })
+                                Switch(checked = repeatOneEnabled, onCheckedChange = { repeatOneEnabled = it; player?.repeatMode = if (it) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF })
                             }
                             Spacer(Modifier.height(26.dp))
                             Text("НЕДАВНО СЛУШАЛИ", color = Violet, fontSize = 11.sp, letterSpacing = 1.5.sp)
