@@ -114,6 +114,7 @@ private fun NexoraMusicApp() {
     var sleepTimerMinutes by remember { mutableIntStateOf(0) }
     var shuffleEnabled by remember { mutableStateOf(false) }
     var repeatOneEnabled by remember { mutableStateOf(false) }
+    var playbackSpeed by remember { mutableFloatStateOf(preferences.getFloat("playback_speed", 1f)) }
     var equalizerPreset by remember { mutableStateOf(preferences.getString("equalizer_preset", "Ровный") ?: "Ровный") }
     var listeningHistory by remember { mutableStateOf(preferences.getString("history", "").orEmpty().split("\n").filter { it.isNotBlank() }) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -162,6 +163,7 @@ private fun NexoraMusicApp() {
             isPlaying = activePlayer.isPlaying
             shuffleEnabled = activePlayer.shuffleModeEnabled
             repeatOneEnabled = activePlayer.repeatMode == Player.REPEAT_MODE_ONE
+            playbackSpeed = activePlayer.playbackParameters.speed
             currentTrack = activePlayer.currentMediaItem?.mediaMetadata?.title?.toString()?.let { title ->
                 tracks.firstOrNull { it.title == title }
             }
@@ -169,6 +171,7 @@ private fun NexoraMusicApp() {
                 override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
                 override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) { shuffleEnabled = shuffleModeEnabled }
                 override fun onRepeatModeChanged(repeatMode: Int) { repeatOneEnabled = repeatMode == Player.REPEAT_MODE_ONE }
+                override fun onPlaybackParametersChanged(playbackParameters: androidx.media3.common.PlaybackParameters) { playbackSpeed = playbackParameters.speed }
                 override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                     val title = mediaItem?.mediaMetadata?.title?.toString()
                     currentTrack = tracks.firstOrNull { it.title == title }
@@ -302,6 +305,24 @@ private fun NexoraMusicApp() {
                                     Text("Автоматически повторять композицию", color = Muted, fontSize = 11.sp)
                                 }
                                 Switch(checked = repeatOneEnabled, onCheckedChange = { repeatOneEnabled = it; player?.repeatMode = if (it) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF })
+                            }
+                            Spacer(Modifier.height(26.dp))
+                            Text("СКОРОСТЬ ВОСПРОИЗВЕДЕНИЯ", color = accentColor, fontSize = 11.sp, letterSpacing = 1.5.sp)
+                            Text("Измени темп музыки", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp, bottom = 10.dp))
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                listOf(0.75f, 1f, 1.25f, 1.5f, 2f).forEach { speed ->
+                                    FilterChip(
+                                        modifier = Modifier.weight(1f),
+                                        selected = playbackSpeed == speed,
+                                        onClick = {
+                                            playbackSpeed = speed
+                                            preferences.edit().putFloat("playback_speed", speed).apply()
+                                            player?.setPlaybackSpeed(speed)
+                                        },
+                                        label = { Text("${speed}x") },
+                                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = accentColor, selectedLabelColor = Color.White)
+                                    )
+                                }
                             }
                             Spacer(Modifier.height(26.dp))
                             Text("ЭКВАЛАЙЗЕР", color = accentColor, fontSize = 11.sp, letterSpacing = 1.5.sp)
