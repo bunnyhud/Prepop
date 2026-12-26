@@ -2,6 +2,10 @@ package com.nexora.music
 
 import android.net.Uri
 import android.os.Bundle
+import android.content.ComponentName
+import android.os.Handler
+import android.os.Looper
+import java.util.concurrent.Executor
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -30,7 +34,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
-import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
 import kotlinx.coroutines.delay
 
 private val Night = Color(0xFF09070F)
@@ -50,7 +55,19 @@ private data class AudioTrack(val title: String, val uri: Uri)
 @Composable
 private fun NexoraMusicApp() {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val player = remember { ExoPlayer.Builder(context).build() }
+    var player by remember { mutableStateOf<MediaController?>(null) }
+    DisposableEffect(context) {
+        val token = SessionToken(context, ComponentName(context, MusicPlaybackService::class.java))
+        val future = MediaController.Builder(context, token).buildAsync()
+        val mainExecutor = Executor { command -> Handler(Looper.getMainLooper()).post(command) }
+        future.addListener({
+            runCatching { player = future.get() }
+        }, mainExecutor)
+        onDispose {
+            if (player != null) player?.release()
+            else future.cancel(false)
+        }
+    }
     val preferences = remember { context.getSharedPreferences("nexora_music", android.content.Context.MODE_PRIVATE) }
     var tracks by remember {
         mutableStateOf(preferences.getString("tracks", null).orEmpty().split("\n").filter { it.contains("|") }.mapNotNull { row ->
@@ -104,36 +121,44 @@ private fun NexoraMusicApp() {
     }
 
     DisposableEffect(player) {
-        val listener = object : Player.Listener {
-            override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
-            override fun onPlaybackStateChanged(state: Int) {
-                if (state == Player.STATE_READY) duration = player.duration.coerceAtLeast(0L)
+        val activePlayer = player
+        if (activePlayer != null) {
+            val listener = object : Player.Listener {
+                override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
+                override fun onPlaybackStateChanged(state: Int) {
+                    if (state == Player.STATE_READY) duration = activePlayer.duration.coerceAtLeast(0L)
+                }
+                override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                    errorMessage = "Не удалось воспроизвести этот аудиофайл."
+                }
             }
-            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-                errorMessage = "Не удалось воспроизвести этот аудиофайл."
-            }
-        }
-        player.addListener(listener)
-        onDispose {
-            player.removeListener(listener)
-            player.release()
+            activePlayer.addListener(listener)
+            onDispose { activePlayer.removeListener(listener) }
+        } else {
+            onDispose { }
         }
     }
 
     LaunchedEffect(player, isPlaying) {
         while (true) {
-            position = player.currentPosition.coerceAtLeast(0L)
-            if (player.duration > 0) duration = player.duration
+            position = player?.currentPosition?.coerceAtLeast(0L) ?: 0L
+            val playerDuration = player?.duration ?: 0L
+            if (playerDuration > 0) duration = playerDuration
             delay(400)
         }
     }
 
     fun playTrack(track: AudioTrack) {
+        val activePlayer = player
+        if (activePlayer == null) {
+            errorMessage = "Подключаем аудиосервис. Попробуй ещё раз через секунду."
+            return
+        }
         currentTrack = track
         errorMessage = null
-        player.setMediaItem(MediaItem.fromUri(track.uri))
-        player.prepare()
-        player.play()
+        activePlayer.setMediaItem(MediaItem.fromUri(track.uri))
+        activePlayer.prepare()
+        activePlayer.play()
     }
 
     MaterialTheme(colorScheme = darkColorScheme(background = Night, surface = Panel, primary = Violet)) {
@@ -232,7 +257,7 @@ private fun NexoraMusicApp() {
                     }
                     Slider(
                         value = if (duration > 0) position.toFloat().coerceIn(0f, duration.toFloat()) else 0f,
-                        onValueChange = { player.seekTo(it.toLong()) },
+                        onValueChange = { player?.seekTo(it.toLong()) },
                         valueRange = 0f..(duration.coerceAtLeast(1L).toFloat()),
                         colors = SliderDefaults.colors(thumbColor = Violet, activeTrackColor = Violet, inactiveTrackColor = Color(0xFF39313F))
                     )
