@@ -1,15 +1,18 @@
 package com.nexora.music
 
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.animation.AnimatedVisibility
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -21,8 +24,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import kotlinx.coroutines.delay
 
 private val Night = Color(0xFF09070F)
 private val Panel = Color(0xFF171220)
@@ -36,12 +44,71 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private data class AudioTrack(val title: String, val uri: Uri)
+
 @Composable
 private fun NexoraMusicApp() {
-    var playing by remember { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val player = remember { ExoPlayer.Builder(context).build() }
+    var tracks by remember { mutableStateOf(emptyList<AudioTrack>()) }
+    var currentTrack by remember { mutableStateOf<AudioTrack?>(null) }
+    var isPlaying by remember { mutableStateOf(false) }
+    var duration by remember { mutableLongStateOf(0L) }
+    var position by remember { mutableLongStateOf(0L) }
     var tab by remember { mutableStateOf("Главная") }
-    var progress by remember { mutableFloatStateOf(0.38f) }
-    val animatedProgress by animateFloatAsState(progress, label = "track-progress")
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    val audioPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris ->
+        val added = uris.map { uri ->
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+            val name = context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
+                ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+                ?: "Неизвестный трек"
+            AudioTrack(name.substringBeforeLast('.', name), uri)
+        }
+        tracks = (tracks + added).distinctBy { it.uri }
+    }
+
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
+            override fun onPlaybackStateChanged(state: Int) {
+                if (state == Player.STATE_READY) duration = player.duration.coerceAtLeast(0L)
+            }
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                errorMessage = "Не удалось воспроизвести этот аудиофайл."
+            }
+        }
+        player.addListener(listener)
+        onDispose {
+            player.removeListener(listener)
+            player.release()
+        }
+    }
+
+    LaunchedEffect(player, isPlaying) {
+        while (true) {
+            position = player.currentPosition.coerceAtLeast(0L)
+            if (player.duration > 0) duration = player.duration
+            delay(400)
+        }
+    }
+
+    fun playTrack(track: AudioTrack) {
+        currentTrack = track
+        errorMessage = null
+        player.setMediaItem(MediaItem.fromUri(track.uri))
+        player.prepare()
+        player.play()
+    }
+
     MaterialTheme(colorScheme = darkColorScheme(background = Night, surface = Panel, primary = Violet)) {
         Scaffold(containerColor = Night, bottomBar = {
             NavigationBar(containerColor = Panel) {
@@ -50,51 +117,122 @@ private fun NexoraMusicApp() {
                 }
             }
         }) { padding ->
-            Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 22.dp)) {
-                Row(Modifier.fillMaxWidth().padding(top = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp)) {
+                Row(Modifier.fillMaxWidth().padding(top = 22.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("NEXORA", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
                         Text("MUSIC", color = Violet, fontSize = 12.sp, letterSpacing = 5.sp)
                     }
-                    IconButton(onClick = { tab = "Настройки" }) { Icon(Icons.Default.Settings, null, tint = Color.White) }
-                }
-                Spacer(Modifier.height(28.dp))
-                Text("ТВОЁ ЗВУЧАНИЕ", color = Muted, fontSize = 11.sp, letterSpacing = 2.sp)
-                Text(when(tab) { "Поиск" -> "Найди свой звук"; "Библиотека" -> "Твоя коллекция"; "Тексты" -> "Пой вместе"; else -> "Погрузись в музыку" }, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(20.dp))
-                Box(Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(28.dp)).background(Brush.linearGradient(listOf(Color(0xFF32145B), Color(0xFF100D19), Color(0xFF54248A)))), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.GraphicEq, null, tint = Color.White.copy(alpha = .9f), modifier = Modifier.size(86.dp))
-                    Text("YOUR SOUND. YOUR SPACE.", Modifier.align(Alignment.BottomStart).padding(18.dp), color = Color.White.copy(alpha = .8f), fontSize = 10.sp, letterSpacing = 2.sp)
+                    IconButton(onClick = { audioPicker.launch(arrayOf("audio/*")) }) {
+                        Icon(Icons.Default.Add, "Добавить музыку", tint = Color.White)
+                    }
                 }
                 Spacer(Modifier.height(24.dp))
-                Text("Недавно слушали", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(12.dp))
-                repeat(3) { index ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(48.dp).clip(RoundedCornerShape(13.dp)).background(Brush.linearGradient(listOf(Violet, Color(0xFF28123E)))), contentAlignment = Alignment.Center) { Icon(Icons.Default.MusicNote, null, tint = Color.White) }
-                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                            Text(listOf("Midnight Echo", "Purple Horizon", "After the Lights")[index], color = Color.White, fontWeight = FontWeight.SemiBold)
-                            Text("Локальная медиатека · Добавь свои треки", color = Muted, fontSize = 11.sp)
-                        }
-                        Icon(Icons.Default.MoreVert, null, tint = Muted)
+                Text("ТВОЁ ЗВУЧАНИЕ", color = Muted, fontSize = 11.sp, letterSpacing = 2.sp)
+                Text(when (tab) {
+                    "Поиск" -> "Найди свой звук"
+                    "Библиотека" -> "Твоя коллекция"
+                    "Тексты" -> "Пой вместе"
+                    else -> "Погрузись в музыку"
+                }, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(18.dp))
+                if (tab == "Тексты") {
+                    LyricsPanel()
+                } else {
+                    Box(
+                        Modifier.fillMaxWidth().height(155.dp).clip(RoundedCornerShape(26.dp))
+                            .background(Brush.linearGradient(listOf(Color(0xFF32145B), Color(0xFF100D19), Color(0xFF54248A))),
+                            contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Default.GraphicEq, null, tint = Color.White, modifier = Modifier.size(76.dp))
+                        Text("YOUR SOUND. YOUR SPACE.", Modifier.align(Alignment.BottomStart).padding(17.dp), color = Color.White.copy(alpha = .8f), fontSize = 10.sp, letterSpacing = 2.sp)
                     }
-                }
-                Spacer(Modifier.weight(1f))
-                AnimatedVisibility(visible = true) {
-                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Panel).padding(15.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Album, null, tint = Violet, modifier = Modifier.size(38.dp))
-                            Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                                Text("Ничего не играет", color = Color.White, fontWeight = FontWeight.Bold)
-                                Text("Выбери музыку из телефона", color = Muted, fontSize = 11.sp)
+                    Spacer(Modifier.height(20.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (tab == "Поиск") "Треки в библиотеке" else "Моя музыка", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { audioPicker.launch(arrayOf("audio/*")) }) { Text("Добавить", color = Violet) }
+                    }
+                    if (tracks.isEmpty()) {
+                        Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(Icons.Default.LibraryMusic, null, tint = Muted, modifier = Modifier.size(42.dp))
+                            Spacer(Modifier.height(10.dp))
+                            Text("Здесь пока пусто", color = Color.White, fontWeight = FontWeight.SemiBold)
+                            Text("Добавь аудиофайлы с телефона", color = Muted, fontSize = 12.sp)
+                            Spacer(Modifier.height(8.dp))
+                            Button(onClick = { audioPicker.launch(arrayOf("audio/*")) }, colors = ButtonDefaults.buttonColors(containerColor = Violet)) {
+                                Icon(Icons.Default.FolderOpen, null)
+                                Spacer(Modifier.width(8.dp))
+                                Text("Выбрать музыку")
                             }
-                            IconButton(onClick = { playing = !playing }) { Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, null, tint = Color.White) }
                         }
-                        Slider(value = animatedProgress, onValueChange = { progress = it }, colors = SliderDefaults.colors(thumbColor = Violet, activeTrackColor = Violet, inactiveTrackColor = Color(0xFF39313F)))
+                    } else {
+                        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 12.dp)) {
+                            itemsIndexed(tracks) { index, track ->
+                                Row(
+                                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                                        .clickable { playTrack(track) }.padding(vertical = 9.dp, horizontal = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(Modifier.size(46.dp).clip(RoundedCornerShape(12.dp)).background(Brush.linearGradient(listOf(Violet, Color(0xFF28123E)))), contentAlignment = Alignment.Center) {
+                                        Icon(Icons.Default.MusicNote, null, tint = Color.White)
+                                    }
+                                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                                        Text(track.title, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text("Локальный файл", color = Muted, fontSize = 11.sp)
+                                    }
+                                    IconButton(onClick = { playTrack(track) }) { Icon(Icons.Default.PlayArrow, "Воспроизвести", tint = Violet) }
+                                }
+                            }
+                        }
                     }
                 }
-                Spacer(Modifier.height(12.dp))
+                errorMessage?.let { Text(it, color = Color(0xFFFF8A8A), fontSize = 12.sp) }
+                Spacer(Modifier.weight(if (tab == "Тексты") 1f else 0.1f))
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(21.dp)).background(Panel).padding(horizontal = 14.dp, vertical = 10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Album, null, tint = Violet, modifier = Modifier.size(38.dp))
+                        Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                            Text(currentTrack?.title ?: "Ничего не играет", color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(if (currentTrack == null) "Добавь музыку с телефона" else "Локальная медиатека", color = Muted, fontSize = 11.sp)
+                        }
+                        IconButton(onClick = {
+                            if (player.isPlaying) player.pause()
+                            else if (currentTrack != null) player.play()
+                            else audioPicker.launch(arrayOf("audio/*"))
+                        }) {
+                            Icon(if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, null, tint = Color.White)
+                        }
+                    }
+                    Slider(
+                        value = if (duration > 0) position.toFloat().coerceIn(0f, duration.toFloat()) else 0f,
+                        onValueChange = { player.seekTo(it.toLong()) },
+                        valueRange = 0f..(duration.coerceAtLeast(1L).toFloat()),
+                        colors = SliderDefaults.colors(thumbColor = Violet, activeTrackColor = Violet, inactiveTrackColor = Color(0xFF39313F))
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(formatTime(position), color = Muted, fontSize = 10.sp)
+                        Text(formatTime(duration), color = Muted, fontSize = 10.sp)
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
             }
         }
     }
+}
+
+@Composable
+private fun LyricsPanel() {
+    val lines = listOf("Текст песни появится здесь", "Добавь файл синхронизированных", "текстов формата .lrc", "и строки будут идти в такт музыке", "с плавной прокруткой.")
+    LazyColumn(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, contentPadding = PaddingValues(vertical = 24.dp)) {
+        itemsIndexed(lines) { index, line ->
+            val active = index == 0
+            val color by animateColorAsState(if (active) Color.White else Muted.copy(alpha = .65f), label = "lyric-color")
+            Text(line, color = color, fontSize = if (active) 20.sp else 16.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, modifier = Modifier.padding(vertical = 12.dp))
+        }
+    }
+}
+
+private fun formatTime(milliseconds: Long): String {
+    val totalSeconds = (milliseconds / 1000).coerceAtLeast(0)
+    return "%d:%02d".format(totalSeconds / 60, totalSeconds % 60)
 }
