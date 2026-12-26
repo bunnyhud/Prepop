@@ -17,6 +17,8 @@ A black-and-violet Android music player built with Kotlin, Jetpack Compose and A
 - Listening history (up to 30 recent tracks).
 - Sleep timer (15 / 30 / 45 / 60 minutes).
 - Shuffle and repeat-one controls.
+- Persistent playback-speed presets from 0.75x to 2x.
+- Four persistent accent themes: violet, lime, blue and pink.
 - System audio-effect equalizer presets: flat, bass, pop, rock and classical.
 - Black / violet Compose interface.
 
@@ -29,7 +31,7 @@ GitHub Actions builds a debug APK on pushes and pull requests. The APK is publis
 - Device testing is still required, especially for background playback, audio effects and Android-version-specific notification behavior.
 - Lyrics are imported from user-provided .lrc files; automatic online lyric lookup is not implemented.
 - Online music services require official APIs and appropriate authorization. The app does not bypass DRM or access restricted streams.
-- Editable multi-band equalizer sliders, theme customization and release signing remain future work.
+- Editable multi-band equalizer sliders and release signing remain future work.
 
 ## Status
 
