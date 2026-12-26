@@ -68,6 +68,7 @@ private data class AudioTrack(val title: String, val uri: Uri)
 @Composable
 private fun NexoraMusicApp() {
     val context = androidx.compose.ui.platform.LocalContext.current
+    var errorMessage by remember { mutableStateOf<String?>(null) }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -135,7 +136,6 @@ private fun NexoraMusicApp() {
     var playbackSpeed by remember { mutableFloatStateOf(preferences.getFloat("playback_speed", 1f)) }
     var equalizerPreset by remember { mutableStateOf(preferences.getString("equalizer_preset", "Ровный") ?: "Ровный") }
     var listeningHistory by remember { mutableStateOf(preferences.getString("history", "").orEmpty().split("\n").filter { it.isNotBlank() }) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
     var lyricLines by remember { mutableStateOf(emptyList<LyricLine>()) }
     var lyricFileName by remember { mutableStateOf<String?>(null) }
     var audiusQuery by remember { mutableStateOf("") }
