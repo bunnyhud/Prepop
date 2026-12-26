@@ -95,6 +95,8 @@ private fun NexoraMusicApp() {
     var tab by remember { mutableStateOf("Главная") }
     var searchQuery by remember { mutableStateOf("") }
     var showNowPlaying by remember { mutableStateOf(false) }
+    var sleepTimerMinutes by remember { mutableIntStateOf(0) }
+    var listeningHistory by remember { mutableStateOf(preferences.getString("history", "").orEmpty().split("\n").filter { it.isNotBlank() }) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var lyricLines by remember { mutableStateOf(emptyList<LyricLine>()) }
     var lyricFileName by remember { mutableStateOf<String?>(null) }
@@ -143,6 +145,10 @@ private fun NexoraMusicApp() {
                 override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                     val title = mediaItem?.mediaMetadata?.title?.toString()
                     currentTrack = tracks.firstOrNull { it.title == title }
+                    currentTrack?.let { track ->
+                        listeningHistory = (listOf(track.title + "|" + track.uri) + listeningHistory.filterNot { it.endsWith(track.uri.toString()) }).take(30)
+                        preferences.edit().putString("history", listeningHistory.joinToString("\n")).apply()
+                    }
                 }
                 override fun onPlaybackStateChanged(state: Int) {
                     if (state == Player.STATE_READY) duration = activePlayer.duration.coerceAtLeast(0L)
@@ -155,6 +161,14 @@ private fun NexoraMusicApp() {
             onDispose { activePlayer.removeListener(listener) }
         } else {
             onDispose { }
+        }
+    }
+
+    LaunchedEffect(sleepTimerMinutes, player) {
+        if (sleepTimerMinutes > 0) {
+            delay(sleepTimerMinutes * 60_000L)
+            player?.pause()
+            sleepTimerMinutes = 0
         }
     }
 
@@ -202,7 +216,7 @@ private fun NexoraMusicApp() {
     MaterialTheme(colorScheme = darkColorScheme(background = Night, surface = Panel, primary = Violet)) {
         Scaffold(containerColor = Night, bottomBar = {
             NavigationBar(containerColor = Panel) {
-                listOf("Главная" to Icons.Default.Home, "Поиск" to Icons.Default.Search, "Библиотека" to Icons.Default.LibraryMusic, "Тексты" to Icons.Default.MusicNote).forEach { (label, icon) ->
+                listOf("Главная" to Icons.Default.Home, "Поиск" to Icons.Default.Search, "Библиотека" to Icons.Default.LibraryMusic, "Тексты" to Icons.Default.MusicNote, "Настройки" to Icons.Default.Settings).forEach { (label, icon) ->
                     NavigationBarItem(selected = tab == label, onClick = { tab = label }, icon = { Icon(icon, null) }, label = { Text(label) })
                 }
             }
@@ -223,10 +237,66 @@ private fun NexoraMusicApp() {
                     "Поиск" -> "Найди свой звук"
                     "Библиотека" -> "Твоя коллекция"
                     "Тексты" -> "Пой вместе"
+                    "Настройки" -> "Настрой звучание"
                     else -> "Погрузись в музыку"
                 }, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(18.dp))
-                if (tab == "Тексты") {
+                if (tab == "Настройки") {
+                    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+                        item {
+                            Text("ТАЙМЕР СНА", color = Violet, fontSize = 11.sp, letterSpacing = 2.sp)
+                            Text("Остановить музыку через выбранное время", color = Muted, fontSize = 12.sp)
+                            Spacer(Modifier.height(12.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf(15, 30, 45, 60).forEach { minutes ->
+                                    FilterChip(selected = sleepTimerMinutes == minutes, onClick = { sleepTimerMinutes = minutes }, label = { Text("$minutes мин") }, colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Violet, selectedLabelColor = Color.White))
+                                }
+                            }
+                            if (sleepTimerMinutes > 0) {
+                                Text("Таймер активен: $sleepTimerMinutes мин", color = Color.White, modifier = Modifier.padding(top = 8.dp))
+                                TextButton(onClick = { sleepTimerMinutes = 0 }) { Text("Отменить таймер", color = Violet) }
+                            }
+                            Spacer(Modifier.height(26.dp))
+                            Text("УПРАВЛЕНИЕ ВОСПРОИЗВЕДЕНИЕМ", color = Violet, fontSize = 11.sp, letterSpacing = 1.5.sp)
+                            Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("Перемешивание", color = Color.White)
+                                    Text("Случайный порядок треков", color = Muted, fontSize = 11.sp)
+                                }
+                                Switch(checked = player?.shuffleModeEnabled == true, onCheckedChange = { player?.shuffleModeEnabled = it })
+                            }
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("Повтор одного трека", color = Color.White)
+                                    Text("Автоматически повторять композицию", color = Muted, fontSize = 11.sp)
+                                }
+                                Switch(checked = player?.repeatMode == Player.REPEAT_MODE_ONE, onCheckedChange = { player?.repeatMode = if (it) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF })
+                            }
+                            Spacer(Modifier.height(26.dp))
+                            Text("НЕДАВНО СЛУШАЛИ", color = Violet, fontSize = 11.sp, letterSpacing = 1.5.sp)
+                            if (listeningHistory.isEmpty()) {
+                                Text("История появится после воспроизведения музыки.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 10.dp))
+                            } else {
+                                listeningHistory.forEach { row ->
+                                    val title = row.substringBefore("|")
+                                    val uri = row.substringAfter("|", "")
+                                    Row(Modifier.fillMaxWidth().clickable {
+                                        tracks.firstOrNull { it.uri.toString() == uri }?.let { track -> tab = "Главная"; playTrack(track) }
+                                    }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Default.History, null, tint = Muted)
+                                        Text(title, color = Color.White, modifier = Modifier.weight(1f).padding(start = 10.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Icon(Icons.Default.PlayArrow, null, tint = Violet)
+                                    }
+                                }
+                            }
+                            TextButton(onClick = {
+                                listeningHistory = emptyList()
+                                preferences.edit().remove("history").apply()
+                            }) { Text("Очистить историю", color = Muted) }
+                        }
+                    }
+                } else if (tab == "Тексты") {
+
                     LyricsPanel(lyricLines, position, lyricFileName) { lyricsPicker.launch(arrayOf("text/*", "application/octet-stream")) }
                 } else {
                     Box(
