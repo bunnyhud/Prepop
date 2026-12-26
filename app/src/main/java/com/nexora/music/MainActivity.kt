@@ -13,6 +13,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -57,6 +58,21 @@ private fun NexoraMusicApp() {
     var position by remember { mutableLongStateOf(0L) }
     var tab by remember { mutableStateOf("Главная") }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var lyricLines by remember { mutableStateOf(emptyList<LyricLine>()) }
+    var lyricFileName by remember { mutableStateOf<String?>(null) }
+
+    val lyricsPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    ?: error("Не удалось прочитать файл")
+            }.onSuccess { content ->
+                lyricLines = parseLrc(content)
+                lyricFileName = uri.lastPathSegment?.substringAfterLast('/') ?: "LRC"
+                if (lyricLines.isEmpty()) errorMessage = "В LRC-файле не найдены строки с временными метками."
+            }.onFailure { errorMessage = "Не удалось открыть файл текстов песни." }
+        }
+    }
 
     val audioPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenMultipleDocuments()
@@ -220,14 +236,50 @@ private fun NexoraMusicApp() {
     }
 }
 
+private data class LyricLine(val timeMs: Long, val text: String)
+
+private fun parseLrc(content: String): List<LyricLine> {
+    val pattern = Regex("\\\\[(\\\\d{1,2}):(\\\\d{2})(?:\\\\.(\\\\d{1,3}))?]([^"]*)")
+    return content.lineSequence().flatMap { line ->
+        pattern.findAll(line).map { match ->
+            val minutes = match.groupValues[1].toLongOrNull() ?: 0L
+            val seconds = match.groupValues[2].toLongOrNull() ?: 0L
+            val fraction = match.groupValues[3].padEnd(3, '0').take(3).toLongOrNull() ?: 0L
+            LyricLine((minutes * 60 + seconds) * 1000 + fraction, match.groupValues[4].trim())
+        }
+    }.filter { it.text.isNotEmpty() }.sortedBy { it.timeMs }.toList()
+}
+
 @Composable
-private fun LyricsPanel() {
-    val lines = listOf("Текст песни появится здесь", "Добавь файл синхронизированных", "текстов формата .lrc", "и строки будут идти в такт музыке", "с плавной прокруткой.")
-    LazyColumn(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, contentPadding = PaddingValues(vertical = 24.dp)) {
-        itemsIndexed(lines) { index, line ->
-            val active = index == 0
-            val color by animateColorAsState(if (active) Color.White else Muted.copy(alpha = .65f), label = "lyric-color")
-            Text(line, color = color, fontSize = if (active) 20.sp else 16.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, modifier = Modifier.padding(vertical = 12.dp))
+private fun LyricsPanel(lines: List<LyricLine>, positionMs: Long, fileName: String?, onChooseFile: () -> Unit) {
+    val listState = rememberLazyListState()
+    val activeIndex = lines.indexOfLast { it.timeMs <= positionMs }.coerceAtLeast(0)
+    LaunchedEffect(activeIndex, lines.size) {
+        if (lines.isNotEmpty()) listState.animateScrollToItem(activeIndex)
+    }
+    Column(Modifier.fillMaxWidth().weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("СИНХРОНИЗИРОВАННЫЙ ТЕКСТ", color = Muted, fontSize = 10.sp, letterSpacing = 1.5.sp)
+                Text(fileName ?: "Файл .lrc не выбран", color = Color.White, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            TextButton(onClick = onChooseFile) { Text("Открыть .LRC", color = Violet) }
+        }
+        if (lines.isEmpty()) {
+            Column(Modifier.fillMaxWidth().weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                Icon(Icons.Default.Subtitles, null, tint = Violet, modifier = Modifier.size(48.dp))
+                Spacer(Modifier.height(12.dp))
+                Text("Текст в такт музыке", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Text("Выбери синхронизированный файл .lrc", color = Muted, fontSize = 12.sp)
+            }
+        } else {
+            LazyColumn(state = listState, modifier = Modifier.fillMaxWidth().weight(1f), contentPadding = PaddingValues(vertical = 70.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                itemsIndexed(lines) { index, line ->
+                    val active = index == activeIndex
+                    val color by animateColorAsState(if (active) Color.White else Muted.copy(alpha = .58f), label = "lyric-color")
+                    Text(line.text, color = color, fontSize = if (active) 21.sp else 16.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 13.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                }
+            }
         }
     }
 }
