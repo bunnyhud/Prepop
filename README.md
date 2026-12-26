@@ -1,15 +1,29 @@
 # NEXORA MUSIC
 
-Android music player with a black-and-purple interface, animated playback controls, local audio library, playlists, and synchronized lyrics.
+A black-and-violet Android music player built with Kotlin, Jetpack Compose and AndroidX Media3.
 
-## Project direction
+## Current implementation
 
-- Android app (Kotlin + Jetpack Compose)
-- Black / violet visual identity with smooth motion
-- Local audio playback and media-session integration
-- Timed lyrics with automatic scrolling and a bright active line
-- Extensible source integrations using official APIs and user-authorized media
+- Android project scaffold with Jetpack Compose.
+- Import multiple audio files through Android's document picker.
+- Local library list with display names.
+- Media3 / ExoPlayer playback, play and pause controls.
+- Playback seek bar and elapsed / total time.
+- Dark violet interface and a lyrics screen placeholder.
+
+## Planned
+
+- Persistent media library and playlists.
+- MediaSession playback service, notification and lock-screen controls.
+- Favorites, history and search.
+- LRC lyric import, timestamp parsing, synchronized scrolling and tap-to-seek.
+- Equalizer and sleep timer.
+- App icon and release polish.
+
+## Build
+
+The GitHub Actions workflow builds a debug APK on pushes and pull requests.
 
 ## Status
 
-Project initialized. Features are being implemented incrementally; no release build is available yet.
+Development build only. The project has not yet been verified on a physical Android device. Online music sources will only be integrated through supported official APIs or user-authorized streams.
