@@ -163,7 +163,7 @@ private fun NexoraMusicApp() {
             isPlaying = activePlayer.isPlaying
             shuffleEnabled = activePlayer.shuffleModeEnabled
             repeatOneEnabled = activePlayer.repeatMode == Player.REPEAT_MODE_ONE
-            playbackSpeed = activePlayer.playbackParameters.speed
+            activePlayer.setPlaybackSpeed(playbackSpeed)
             currentTrack = activePlayer.currentMediaItem?.mediaMetadata?.title?.toString()?.let { title ->
                 tracks.firstOrNull { it.title == title }
             }
