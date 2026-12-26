@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -77,6 +78,16 @@ private fun NexoraMusicApp() {
         })
     }
     var currentTrack by remember { mutableStateOf<AudioTrack?>(null) }
+    var favorites by remember {
+        mutableStateOf(preferences.getStringSet("favorites", emptySet()).orEmpty())
+    }
+    var playlists by remember {
+        mutableStateOf(preferences.getString("playlists", "").orEmpty().split("\\n").filter { it.contains("|") }
+            .groupBy({ it.substringBefore("|") }, { it.substringAfter("|") }))
+    }
+    var playlistDialogTrack by remember { mutableStateOf<AudioTrack?>(null) }
+    var playlistName by remember { mutableStateOf("") }
+    var showCreatePlaylist by remember { mutableStateOf(false) }
     var isPlaying by remember { mutableStateOf(false) }
     var duration by remember { mutableLongStateOf(0L) }
     var position by remember { mutableLongStateOf(0L) }
@@ -243,11 +254,62 @@ private fun NexoraMusicApp() {
                                         Text(track.title, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         Text("Локальный файл", color = Muted, fontSize = 11.sp)
                                     }
+                                    IconButton(onClick = {
+                                        favorites = favorites.toMutableSet().also { set ->
+                                            if (!set.add(track.uri.toString())) set.remove(track.uri.toString())
+                                        }
+                                        preferences.edit().putStringSet("favorites", favorites).apply()
+                                    }) {
+                                        Icon(if (favorites.contains(track.uri.toString())) Icons.Default.Favorite else Icons.Default.FavoriteBorder, "В избранное", tint = if (favorites.contains(track.uri.toString())) Violet else Muted)
+                                    }
+                                    IconButton(onClick = { playlistDialogTrack = track }) {
+                                        Icon(Icons.Default.PlaylistAdd, "Добавить в плейлист", tint = Muted)
+                                    }
                                     IconButton(onClick = { playTrack(track) }) { Icon(Icons.Default.PlayArrow, "Воспроизвести", tint = Violet) }
                                 }
                             }
                         }
                     }
+                }
+                if (showCreatePlaylist) {
+                    AlertDialog(
+                        onDismissRequest = { showCreatePlaylist = false },
+                        title = { Text("Новый плейлист") },
+                        text = { OutlinedTextField(value = playlistName, onValueChange = { playlistName = it }, label = { Text("Название") }, singleLine = true) },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                val name = playlistName.trim()
+                                if (name.isNotEmpty() && !playlists.containsKey(name)) {
+                                    playlists = playlists + (name to emptyList())
+                                    preferences.edit().putString("playlists", playlists.flatMap { entry -> entry.value.map { entry.key + "|" + it } }.joinToString("\\n")).apply()
+                                }
+                                playlistName = ""
+                                showCreatePlaylist = false
+                            }) { Text("Создать") }
+                        },
+                        dismissButton = { TextButton(onClick = { showCreatePlaylist = false }) { Text("Отмена") } }
+                    )
+                }
+                playlistDialogTrack?.let { selectedTrack ->
+                    AlertDialog(
+                        onDismissRequest = { playlistDialogTrack = null },
+                        title = { Text("Добавить в плейлист") },
+                        text = {
+                            Column {
+                                if (playlists.isEmpty()) Text("Сначала создай плейлист во вкладке «Библиотека».")
+                                playlists.keys.forEach { name ->
+                                    TextButton(onClick = {
+                                        val updated = playlists.toMutableMap()
+                                        updated[name] = (updated[name].orEmpty() + selectedTrack.uri.toString()).distinct()
+                                        playlists = updated
+                                        preferences.edit().putString("playlists", playlists.flatMap { entry -> entry.value.map { entry.key + "|" + it } }.joinToString("\\n")).apply()
+                                        playlistDialogTrack = null
+                                    }) { Text(name) }
+                                }
+                            }
+                        },
+                        confirmButton = { TextButton(onClick = { playlistDialogTrack = null }) { Text("Закрыть") } }
+                    )
                 }
                 errorMessage?.let { Text(it, color = Color(0xFFFF8A8A), fontSize = 12.sp) }
                 Spacer(Modifier.weight(if (tab == "Тексты") 1f else 0.1f))
