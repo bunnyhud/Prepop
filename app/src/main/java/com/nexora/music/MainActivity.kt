@@ -437,7 +437,7 @@ private fun parseLrc(content: String): List<LyricLine> {
 }
 
 @Composable
-private fun LyricsPanel(lines: List<LyricLine>, positionMs: Long, fileName: String?, onChooseFile: () -> Unit) {
+private fun androidx.compose.foundation.layout.ColumnScope.LyricsPanel(lines: List<LyricLine>, positionMs: Long, fileName: String?, onChooseFile: () -> Unit) {
     val listState = rememberLazyListState()
     val activeIndex = lines.indexOfLast { it.timeMs <= positionMs }.coerceAtLeast(0)
     LaunchedEffect(activeIndex, lines.size) {
