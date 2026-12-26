@@ -81,7 +81,7 @@ private fun NexoraMusicApp() {
     }
 
     LaunchedEffect(tracks) {
-        val saved = tracks.joinToString("\\n") { ${it.title} + "|" + ${it.uri} }
+        val saved = tracks.joinToString("\\n") { it.title + "|" + it.uri }
         preferences.edit().putString("tracks", saved).apply()
     }
 
