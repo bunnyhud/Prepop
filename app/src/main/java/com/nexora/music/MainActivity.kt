@@ -443,26 +443,49 @@ private fun NexoraMusicApp() {
                     }
                 } else if (tab == "Источники") {
                     Text("ИСТОЧНИКИ МУЗЫКИ", color = accentColor, fontSize = 10.sp, letterSpacing = 1.5.sp)
-                    Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("Audius", "Jamendo", "SoundCloud", "Spotify").forEach { source ->
-                            val active = selectedOnlineSource == source
-                            Surface(
-                                modifier = Modifier.weight(1f).clip(RoundedCornerShape(13.dp)).clickable {
-                                    selectedOnlineSource = source
-                                    if (source != "Audius") errorMessage = "$source пока не подключён: для него требуется отдельный доступ к каталогу."
-                                    else errorMessage = null
-                                },
-                                color = if (active) accentColor.copy(alpha = 0.22f) else Panel,
-                                shape = RoundedCornerShape(13.dp),
-                                border = if (active) androidx.compose.foundation.BorderStroke(1.dp, accentColor) else null
-                            ) {
-                                Column(Modifier.padding(vertical = 10.dp, horizontal = 3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text(source, color = if (active) accentColor else Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                                    Text(if (source == "Audius") "Открыт" else "Скоро", color = Muted, fontSize = 9.sp)
+                    val sourceRows = listOf(
+                        listOf("Audius", "Jamendo", "SoundCloud"),
+                        listOf("Spotify", "VK Музыка", "Яндекс Музыка")
+                    )
+                    sourceRows.forEach { row ->
+                        Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            row.forEach { source ->
+                                val active = selectedOnlineSource == source
+                                Surface(
+                                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(13.dp)).clickable {
+                                        selectedOnlineSource = source
+                                        errorMessage = null
+                                        if (source != "Audius") {
+                                            val sourceUrl = when (source) {
+                                                "Яндекс Музыка" -> "https://music.yandex.ru/"
+                                                "VK Музыка" -> "https://vk.com/music"
+                                                "Spotify" -> "https://open.spotify.com/"
+                                                "SoundCloud" -> "https://soundcloud.com/"
+                                                "Jamendo" -> "https://www.jamendo.com/"
+                                                else -> null
+                                            }
+                                            if (sourceUrl != null) {
+                                                runCatching {
+                                                    context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(sourceUrl)))
+                                                }.onFailure {
+                                                    errorMessage = "Не удалось открыть $source. Проверь подключение к интернету."
+                                                }
+                                            }
+                                        }
+                                    },
+                                    color = if (active) accentColor.copy(alpha = 0.22f) else Panel,
+                                    shape = RoundedCornerShape(13.dp),
+                                    border = if (active) androidx.compose.foundation.BorderStroke(1.dp, accentColor) else null
+                                ) {
+                                    Column(Modifier.padding(vertical = 12.dp, horizontal = 3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Text(source, color = if (active) accentColor else Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                        Text(if (source == "Audius") "Встроенный каталог" else "Открыть сервис", color = Muted, fontSize = 9.sp)
+                                    }
                                 }
                             }
                         }
                     }
+                    if (selectedOnlineSource == "Audius") {
                     Text("AUDIUS · ОТКРЫТЫЙ МУЗЫКАЛЬНЫЙ КАТАЛОГ", color = accentColor, fontSize = 10.sp)
                     OutlinedTextField(value = audiusQuery, onValueChange = { audiusQuery = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Поиск музыки, исполнителя…") }, leadingIcon = { Icon(Icons.Default.Search, null, tint = accentColor) }, colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = accentColor, unfocusedBorderColor = Muted, focusedTextColor = Color.White, unfocusedTextColor = Color.White))
                     Button(onClick = {
@@ -513,6 +536,41 @@ private fun NexoraMusicApp() {
                         }
                     }
                     if (audiusResults.isEmpty() && !audiusLoading) Text("Введи название композиции или исполнителя и нажми «Найти музыку».", color = Muted, fontSize = 12.sp)
+                    } else {
+                        val selectedSourceDescription = when (selectedOnlineSource) {
+                            "Яндекс Музыка" -> "Откроется официальный сервис Яндекс Музыки. Поиск, аккаунт, подписка и воспроизведение управляются самим сервисом."
+                            "VK Музыка" -> "Откроется официальный раздел VK Музыки. Вход и воспроизведение выполняются в VK."
+                            "Spotify" -> "Откроется официальный Spotify. Доступность воспроизведения зависит от региона и аккаунта."
+                            "SoundCloud" -> "Откроется официальный SoundCloud."
+                            "Jamendo" -> "Откроется официальный каталог Jamendo."
+                            else -> "Открой музыкальный сервис."
+                        }
+                        Spacer(Modifier.height(18.dp))
+                        Text(selectedOnlineSource.uppercase(), color = accentColor, fontSize = 12.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
+                        Text(selectedSourceDescription, color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp))
+                        Button(
+                            onClick = {
+                                val sourceUrl = when (selectedOnlineSource) {
+                                    "Яндекс Музыка" -> "https://music.yandex.ru/"
+                                    "VK Музыка" -> "https://vk.com/music"
+                                    "Spotify" -> "https://open.spotify.com/"
+                                    "SoundCloud" -> "https://soundcloud.com/"
+                                    "Jamendo" -> "https://www.jamendo.com/"
+                                    else -> null
+                                }
+                                if (sourceUrl != null) runCatching {
+                                    context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(sourceUrl)))
+                                }.onFailure { errorMessage = "Не удалось открыть сервис." }
+                            },
+                            modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = accentColor)
+                        ) {
+                            Icon(Icons.Default.OpenInNew, null)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Открыть $selectedOnlineSource")
+                        }
+                        Text("Этот источник пока открывается отдельно и не передаёт аудио в плеер NEXORA.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 10.dp))
+                    }
                 } else if (tab == "Тексты") {
 
                     LyricsPanel(lyricLines, position, lyricFileName) { lyricsPicker.launch(arrayOf("text/*", "application/octet-stream")) }
