@@ -98,6 +98,7 @@ private fun NexoraMusicApp() {
     var sleepTimerMinutes by remember { mutableIntStateOf(0) }
     var shuffleEnabled by remember { mutableStateOf(false) }
     var repeatOneEnabled by remember { mutableStateOf(false) }
+    var equalizerPreset by remember { mutableStateOf("Ровный") }
     var listeningHistory by remember { mutableStateOf(preferences.getString("history", "").orEmpty().split("\n").filter { it.isNotBlank() }) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var lyricLines by remember { mutableStateOf(emptyList<LyricLine>()) }
@@ -273,6 +274,37 @@ private fun NexoraMusicApp() {
                                     Text("Автоматически повторять композицию", color = Muted, fontSize = 11.sp)
                                 }
                                 Switch(checked = repeatOneEnabled, onCheckedChange = { repeatOneEnabled = it; player?.repeatMode = if (it) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF })
+                            }
+                            Spacer(Modifier.height(26.dp))
+                            Text("ЭКВАЛАЙЗЕР", color = Violet, fontSize = 11.sp, letterSpacing = 1.5.sp)
+                            Text("Системная обработка звука во время воспроизведения", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp, bottom = 10.dp))
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                listOf("Ровный", "Бас", "Поп").forEach { preset ->
+                                    FilterChip(
+                                        selected = equalizerPreset == preset,
+                                        onClick = {
+                                            equalizerPreset = preset
+                                            if (!AudioEqualizer.applyPreset(preset)) errorMessage = "Эквалайзер подключится после начала воспроизведения."
+                                            else errorMessage = null
+                                        },
+                                        label = { Text(preset) },
+                                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Violet, selectedLabelColor = Color.White)
+                                    )
+                                }
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                listOf("Рок", "Классика").forEach { preset ->
+                                    FilterChip(
+                                        selected = equalizerPreset == preset,
+                                        onClick = {
+                                            equalizerPreset = preset
+                                            if (!AudioEqualizer.applyPreset(preset)) errorMessage = "Эквалайзер подключится после начала воспроизведения."
+                                            else errorMessage = null
+                                        },
+                                        label = { Text(preset) },
+                                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Violet, selectedLabelColor = Color.White)
+                                    )
+                                }
                             }
                             Spacer(Modifier.height(26.dp))
                             Text("НЕДАВНО СЛУШАЛИ", color = Violet, fontSize = 11.sp, letterSpacing = 1.5.sp)
