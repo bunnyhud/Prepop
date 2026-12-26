@@ -2,28 +2,33 @@
 
 A black-and-violet Android music player built with Kotlin, Jetpack Compose and AndroidX Media3.
 
-## Current implementation
+## Implemented
 
-- Android project scaffold with Jetpack Compose.
-- Import multiple audio files through Android's document picker.
-- Local library list with display names.
-- Media3 / ExoPlayer playback, play and pause controls.
-- Playback seek bar and elapsed / total time.
-- Dark violet interface and a lyrics screen placeholder.
-
-## Planned
-
-- Persistent media library and playlists.
-- MediaSession playback service, notification and lock-screen controls.
-- Favorites, history and search.
-- LRC lyric import, timestamp parsing, synchronized scrolling and tap-to-seek.
-- Equalizer and sleep timer.
-- App icon and release polish.
+- Import multiple local audio files through Android's document picker.
+- Persistent local library with saved URI permissions.
+- Media3 / ExoPlayer playback with a background MediaSession service.
+- Playback queue, next / previous, seek bar and playback position.
+- Android media notification and lock-screen integration through MediaSession.
+- Favorites and persistent playlists.
+- Track search and full now-playing dialog.
+- LRC lyric import, timestamp parsing, active-line highlighting and automatic scrolling.
+- Listening history (up to 30 recent tracks).
+- Sleep timer (15 / 30 / 45 / 60 minutes).
+- Shuffle and repeat-one controls.
+- System audio-effect equalizer presets: flat, bass, pop, rock and classical.
+- Black / violet Compose interface.
 
 ## Build
 
-The GitHub Actions workflow builds a debug APK on pushes and pull requests.
+GitHub Actions builds a debug APK on pushes and pull requests. The APK is published as a workflow artifact when the build succeeds.
+
+## Known limitations
+
+- Device testing is still required, especially for background playback, audio effects and Android-version-specific notification behavior.
+- Lyrics are imported from user-provided .lrc files; automatic online lyric lookup is not implemented.
+- Online music services require official APIs and appropriate authorization. The app does not bypass DRM or access restricted streams.
+- Album artwork extraction, editable multi-band equalizer sliders, theme customization and release signing remain future work.
 
 ## Status
 
-Development build only. The project has not yet been verified on a physical Android device. Online music sources will only be integrated through supported official APIs or user-authorized streams.
+Active development. A successful CI build and physical-device verification are required before calling the app release-ready.
