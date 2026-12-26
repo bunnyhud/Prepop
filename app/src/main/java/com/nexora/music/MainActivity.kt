@@ -141,8 +141,8 @@ private fun NexoraMusicApp() {
                 } else {
                     Box(
                         Modifier.fillMaxWidth().height(155.dp).clip(RoundedCornerShape(26.dp))
-                            .background(Brush.linearGradient(listOf(Color(0xFF32145B), Color(0xFF100D19), Color(0xFF54248A))),
-                            contentAlignment = Alignment.Center
+                            .background(Brush.linearGradient(listOf(Color(0xFF32145B), Color(0xFF100D19), Color(0xFF54248A)))),
+                        contentAlignment = Alignment.Center
                     ) {
                         Icon(Icons.Default.GraphicEq, null, tint = Color.White, modifier = Modifier.size(76.dp))
                         Text("YOUR SOUND. YOUR SPACE.", Modifier.align(Alignment.BottomStart).padding(17.dp), color = Color.White.copy(alpha = .8f), fontSize = 10.sp, letterSpacing = 2.sp)
