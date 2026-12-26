@@ -239,7 +239,7 @@ private fun NexoraMusicApp() {
 private data class LyricLine(val timeMs: Long, val text: String)
 
 private fun parseLrc(content: String): List<LyricLine> {
-    val pattern = Regex("\\\\[(\\\\d{1,2}):(\\\\d{2})(?:\\\\.(\\\\d{1,3}))?]([^"]*)")
+    val pattern = Regex("""\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?](.*)""")
     return content.lineSequence().flatMap { line ->
         pattern.findAll(line).map { match ->
             val minutes = match.groupValues[1].toLongOrNull() ?: 0L
