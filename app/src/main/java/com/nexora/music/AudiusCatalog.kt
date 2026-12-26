@@ -11,7 +11,7 @@ data class AudiusTrack(val id: String, val title: String, val artist: String, va
 
 suspend fun searchAudiusTracks(query: String): List<AudiusTrack> = withContext(Dispatchers.IO) {
     val encoded = URLEncoder.encode(query, "UTF-8")
-    val url = URL("https://discoveryprovider.audius.co/v1/tracks/search?query=" + encoded + "&app_name=NEXORA_MUSIC")
+    val url = URL("https://discoveryprovider.audius.co/v1/tracks/search?query=" + encoded + "&app_name=NEXORA_MUSIC&limit=25")
     val connection = url.openConnection() as HttpURLConnection
     connection.requestMethod = "GET"
     connection.connectTimeout = 15000
