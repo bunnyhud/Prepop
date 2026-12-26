@@ -92,6 +92,8 @@ private fun NexoraMusicApp() {
     var duration by remember { mutableLongStateOf(0L) }
     var position by remember { mutableLongStateOf(0L) }
     var tab by remember { mutableStateOf("Главная") }
+    var searchQuery by remember { mutableStateOf("") }
+    var showNowPlaying by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var lyricLines by remember { mutableStateOf(emptyList<LyricLine>()) }
     var lyricFileName by remember { mutableStateOf<String?>(null) }
@@ -164,6 +166,12 @@ private fun NexoraMusicApp() {
         }
     }
 
+    val visibleTracks = when (tab) {
+        "Поиск" -> tracks.filter { it.title.contains(searchQuery, ignoreCase = true) }
+        "Библиотека" -> if (favorites.isNotEmpty()) tracks.filter { favorites.contains(it.uri.toString()) } else tracks
+        else -> tracks
+    }
+
     fun playTrack(track: AudioTrack) {
         val activePlayer = player
         if (activePlayer == null) {
@@ -233,11 +241,17 @@ private fun NexoraMusicApp() {
                         Text(if (tab == "Поиск") "Треки в библиотеке" else "Моя музыка", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                         TextButton(onClick = { audioPicker.launch(arrayOf("audio/*")) }) { Text("Добавить", color = Violet) }
                     }
-                    if (tracks.isEmpty()) {
+                    if (tab == "Поиск") {
+                        OutlinedTextField(value = searchQuery, onValueChange = { searchQuery = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Название трека…", color = Muted) }, leadingIcon = { Icon(Icons.Default.Search, null, tint = Violet) }, colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Violet, unfocusedBorderColor = Panel, focusedTextColor = Color.White, unfocusedTextColor = Color.White))
+                    }
+                    if (tab == "Библиотека" && favorites.isNotEmpty()) {
+                        Text("ИЗБРАННОЕ · " + favorites.size, color = Violet, fontSize = 10.sp, letterSpacing = 1.5.sp)
+                    }
+                    if (visibleTracks.isEmpty()) {
                         Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Icon(Icons.Default.LibraryMusic, null, tint = Muted, modifier = Modifier.size(42.dp))
                             Spacer(Modifier.height(10.dp))
-                            Text("Здесь пока пусто", color = Color.White, fontWeight = FontWeight.SemiBold)
+                            Text(if (tab == "Поиск" && searchQuery.isNotBlank()) "Ничего не найдено" else "Здесь пока пусто", color = Color.White, fontWeight = FontWeight.SemiBold)
                             Text("Добавь аудиофайлы с телефона", color = Muted, fontSize = 12.sp)
                             Spacer(Modifier.height(8.dp))
                             Button(onClick = { audioPicker.launch(arrayOf("audio/*")) }, colors = ButtonDefaults.buttonColors(containerColor = Violet)) {
@@ -248,7 +262,7 @@ private fun NexoraMusicApp() {
                         }
                     } else {
                         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 12.dp)) {
-                            itemsIndexed(tracks) { index, track ->
+                            itemsIndexed(visibleTracks) { index, track ->
                                 Row(
                                     Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
                                         .clickable { playTrack(track) }.padding(vertical = 9.dp, horizontal = 4.dp),
@@ -318,18 +332,53 @@ private fun NexoraMusicApp() {
                         confirmButton = { TextButton(onClick = { playlistDialogTrack = null }) { Text("Закрыть") } }
                     )
                 }
+
+                if (showNowPlaying) {
+                    AlertDialog(
+                        onDismissRequest = { showNowPlaying = false },
+                        title = { Text("СЕЙЧАС ИГРАЕТ", color = Violet, letterSpacing = 2.sp) },
+                        text = {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Box(
+                                    Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(24.dp))
+                                        .background(Brush.linearGradient(listOf(Color(0xFF54248A), Color(0xFF120D1B), Color(0xFF32145B)))),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.Default.Album, null, tint = Color.White, modifier = Modifier.size(110.dp))
+                                }
+                                Spacer(Modifier.height(18.dp))
+                                Text(currentTrack?.title ?: "Ничего не играет", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text("NEXORA MUSIC · ЛОКАЛЬНЫЙ ФАЙЛ", color = Muted, fontSize = 10.sp)
+                                Spacer(Modifier.height(12.dp))
+                                Slider(value = if (duration > 0) position.toFloat().coerceIn(0f, duration.toFloat()) else 0f, onValueChange = { player?.seekTo(it.toLong()) }, valueRange = 0f..duration.coerceAtLeast(1L).toFloat(), colors = SliderDefaults.colors(thumbColor = Violet, activeTrackColor = Violet))
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text(formatTime(position), color = Muted, fontSize = 11.sp)
+                                    Text(formatTime(duration), color = Muted, fontSize = 11.sp)
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                                    IconButton(onClick = { player?.seekToPreviousMediaItem() }) { Icon(Icons.Default.SkipPrevious, "Предыдущий", tint = Color.White, modifier = Modifier.size(34.dp)) }
+                                    IconButton(onClick = { if (player?.isPlaying == true) player?.pause() else player?.play() }) {
+                                        Icon(if (isPlaying) Icons.Default.PauseCircleFilled else Icons.Default.PlayCircleFilled, "Воспроизвести", tint = Violet, modifier = Modifier.size(58.dp))
+                                    }
+                                    IconButton(onClick = { player?.seekToNextMediaItem() }) { Icon(Icons.Default.SkipNext, "Следующий", tint = Color.White, modifier = Modifier.size(34.dp)) }
+                                }
+                            }
+                        },
+                        confirmButton = { TextButton(onClick = { showNowPlaying = false }) { Text("Готово", color = Violet) } }
+                    )
+                }
                 errorMessage?.let { Text(it, color = Color(0xFFFF8A8A), fontSize = 12.sp) }
                 Spacer(Modifier.weight(if (tab == "Тексты") 1f else 0.1f))
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(21.dp)).background(Panel).padding(horizontal = 14.dp, vertical = 10.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.clickable { showNowPlaying = true }, verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.Album, null, tint = Violet, modifier = Modifier.size(38.dp))
                         Column(Modifier.weight(1f).padding(start = 10.dp)) {
                             Text(currentTrack?.title ?: "Ничего не играет", color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(if (currentTrack == null) "Добавь музыку с телефона" else "Локальная медиатека", color = Muted, fontSize = 11.sp)
                         }
                         IconButton(onClick = {
-                            if (player.isPlaying) player.pause()
-                            else if (currentTrack != null) player.play()
+                            if (player?.isPlaying == true) player?.pause()
+                            else if (currentTrack != null) player?.play()
                             else audioPicker.launch(arrayOf("audio/*"))
                         }) {
                             Icon(if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, null, tint = Color.White)
