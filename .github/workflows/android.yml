@@ -31,7 +31,7 @@ jobs:
             echo "sdkmanager was not found under $sdk_root/cmdline-tools"
             exit 1
           fi
-          yes | "$sdkmanager_path" --licenses >/dev/null
+          yes | "$sdkmanager_path" --licenses >/dev/null || true
           "$sdkmanager_path" "platforms;android-35" "build-tools;35.0.0"
       - name: Build debug APK
         run: gradle assembleDebug
