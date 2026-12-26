@@ -53,7 +53,7 @@ private fun NexoraMusicApp() {
     val player = remember { ExoPlayer.Builder(context).build() }
     val preferences = remember { context.getSharedPreferences("nexora_music", android.content.Context.MODE_PRIVATE) }
     var tracks by remember {
-        mutableStateOf(preferences.getString("tracks", null).orEmpty().split("\\n").filter { it.contains("|") }.mapNotNull { row ->
+        mutableStateOf(preferences.getString("tracks", null).orEmpty().split("\n").filter { it.contains("|") }.mapNotNull { row ->
             val parts = row.split("|", limit = 2)
             runCatching { AudioTrack(parts[0], Uri.parse(parts[1])) }.getOrNull()
         })
@@ -81,7 +81,7 @@ private fun NexoraMusicApp() {
     }
 
     LaunchedEffect(tracks) {
-        val saved = tracks.joinToString("\\n") { it.title + "|" + it.uri }
+        val saved = tracks.joinToString("\n") { it.title + "|" + it.uri }
         preferences.edit().putString("tracks", saved).apply()
     }
 
