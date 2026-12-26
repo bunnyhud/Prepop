@@ -16,6 +16,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -197,7 +198,7 @@ private fun NexoraMusicApp() {
                 override fun onPlaybackParametersChanged(playbackParameters: androidx.media3.common.PlaybackParameters) { playbackSpeed = playbackParameters.speed }
                 override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                     val title = mediaItem?.mediaMetadata?.title?.toString()
-                    currentTrack = tracks.firstOrNull { it.title == title }
+                    currentTrack = tracks.firstOrNull { it.title == title } ?: mediaItem?.localConfiguration?.uri?.let { uri -> AudioTrack(title ?: "Без названия", uri) }
                     currentTrack?.let { track ->
                         listeningHistory = (listOf(track.title + "|" + track.uri) + listeningHistory.filterNot { it.endsWith(track.uri.toString()) }).take(30)
                         preferences.edit().putString("history", listeningHistory.joinToString("\n")).apply()
@@ -422,7 +423,11 @@ private fun NexoraMusicApp() {
                                     val title = row.substringBefore("|")
                                     val uri = row.substringAfter("|", "")
                                     Row(Modifier.fillMaxWidth().clickable {
-                                        tracks.firstOrNull { it.uri.toString() == uri }?.let { track -> tab = "Главная"; playTrack(track) }
+                                        if (uri.isNotBlank()) {
+                                            val track = tracks.firstOrNull { it.uri.toString() == uri } ?: AudioTrack(title, Uri.parse(uri))
+                                            tab = "Главная"
+                                            playTrack(track)
+                                        }
                                     }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Icon(Icons.Default.History, null, tint = Muted)
                                         Text(title, color = Color.White, modifier = Modifier.weight(1f).padding(start = 10.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -679,7 +684,7 @@ private fun NexoraMusicApp() {
                         TrackArtwork(currentTrack?.uri, Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)))
                         Column(Modifier.weight(1f).padding(start = 10.dp)) {
                             Text(currentTrack?.title ?: "Ничего не играет", color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(if (currentTrack == null) "Добавь музыку с телефона" else "Локальная медиатека", color = Muted, fontSize = 11.sp)
+                            Text(if (currentTrack == null) "Добавь музыку с телефона" else if (currentTrack?.uri?.scheme == "https") "Онлайн-каталог" else "Локальная медиатека", color = Muted, fontSize = 11.sp)
                         }
                         IconButton(onClick = {
                             if (player?.isPlaying == true) player?.pause()
