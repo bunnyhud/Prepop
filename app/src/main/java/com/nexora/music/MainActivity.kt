@@ -1,6 +1,8 @@
 package com.nexora.music
 
 import android.net.Uri
+import android.graphics.BitmapFactory
+import android.media.MediaMetadataRetriever
 import android.os.Bundle
 import android.content.ComponentName
 import android.os.Handler
@@ -29,6 +31,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -39,6 +43,8 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private val Night = Color(0xFF09070F)
 private val Panel = Color(0xFF171220)
@@ -393,9 +399,7 @@ private fun NexoraMusicApp() {
                                         .clickable { playTrack(track) }.padding(vertical = 9.dp, horizontal = 4.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Box(Modifier.size(46.dp).clip(RoundedCornerShape(12.dp)).background(Brush.linearGradient(listOf(Violet, Color(0xFF28123E)))), contentAlignment = Alignment.Center) {
-                                        Icon(Icons.Default.MusicNote, null, tint = Color.White)
-                                    }
+                                    TrackArtwork(track.uri, Modifier.size(46.dp).clip(RoundedCornerShape(12.dp)))
                                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
                                         Text(track.title, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         Text("Локальный файл", color = Muted, fontSize = 11.sp)
@@ -464,13 +468,11 @@ private fun NexoraMusicApp() {
                         title = { Text("СЕЙЧАС ИГРАЕТ", color = Violet, letterSpacing = 2.sp) },
                         text = {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Box(
-                                    Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(24.dp))
-                                        .background(Brush.linearGradient(listOf(Color(0xFF54248A), Color(0xFF120D1B), Color(0xFF32145B)))),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(Icons.Default.Album, null, tint = Color.White, modifier = Modifier.size(110.dp))
-                                }
+                                TrackArtwork(
+                                    currentTrack?.uri,
+                                    Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(24.dp)),
+                                    large = true
+                                )
                                 Spacer(Modifier.height(18.dp))
                                 Text(currentTrack?.title ?: "Ничего не играет", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 Text("NEXORA MUSIC · ЛОКАЛЬНЫЙ ФАЙЛ", color = Muted, fontSize = 10.sp)
@@ -496,7 +498,7 @@ private fun NexoraMusicApp() {
                 Spacer(Modifier.weight(if (tab == "Тексты") 1f else 0.1f))
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(21.dp)).background(Panel).padding(horizontal = 14.dp, vertical = 10.dp)) {
                     Row(Modifier.clickable { showNowPlaying = true }, verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Album, null, tint = Violet, modifier = Modifier.size(38.dp))
+                        TrackArtwork(currentTrack?.uri, Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)))
                         Column(Modifier.weight(1f).padding(start = 10.dp)) {
                             Text(currentTrack?.title ?: "Ничего не играет", color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(if (currentTrack == null) "Добавь музыку с телефона" else "Локальная медиатека", color = Muted, fontSize = 11.sp)
@@ -522,6 +524,45 @@ private fun NexoraMusicApp() {
                 }
                 Spacer(Modifier.height(10.dp))
             }
+        }
+    }
+}
+
+
+@Composable
+private fun TrackArtwork(uri: Uri?, modifier: Modifier = Modifier, large: Boolean = false) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val bitmap by produceState<android.graphics.Bitmap?>(initialValue = null, uri) {
+        value = if (uri == null) null else withContext(Dispatchers.IO) {
+            runCatching {
+                val retriever = MediaMetadataRetriever()
+                try {
+                    retriever.setDataSource(context, uri)
+                    retriever.embeddedPicture?.let { bytes -> BitmapFactory.decodeByteArray(bytes, 0, bytes.size) }
+                } finally {
+                    retriever.release()
+                }
+            }.getOrNull()
+        }
+    }
+    Box(
+        modifier.background(Brush.linearGradient(listOf(Violet, Color(0xFF28123E)))),
+        contentAlignment = Alignment.Center
+    ) {
+        if (bitmap != null) {
+            androidx.compose.foundation.Image(
+                bitmap = bitmap!!.asImageBitmap(),
+                contentDescription = "Обложка альбома",
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop
+            )
+        } else {
+            Icon(
+                Icons.Default.Album,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(if (large) 110.dp else 22.dp)
+            )
         }
     }
 }
